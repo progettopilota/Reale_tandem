@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reale Tandem — Abbinamento Junior/Senior</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --blue: #1a4d8f;
+    --blue-dark: #0d3266;
+    --green: #2e7d32;
+    --red: #c62828;
+    --grey: #666;
+    --bg: #f4f6f9;
+    --border: #d9dee5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: #222;
+  }
+  header {
+    background: var(--blue);
+    color: #fff;
+    padding: 16px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 1.3rem; }
+  #stato-connessione {
+    font-size: 0.85rem;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.15);
+  }
+  #evento-corrente {
+    font-size: 0.9rem;
+    opacity: 0.9;
+  }
+  nav#tab-navigation {
+    display: flex;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+  }
+  nav#tab-navigation button {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    background: none;
+    font-size: 1rem;
+    cursor: pointer;
+    color: var(--grey);
+    border-bottom: 3px solid transparent;
+  }
+  nav#tab-navigation button.active {
+    color: var(--blue);
+    border-bottom-color: var(--blue);
+    font-weight: 600;
+  }
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 16px 64px;
+  }
+  section { display: none; }
+  section.active { display: block; }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 { margin-top: 0; font-size: 1.1rem; color: var(--blue-dark); }
+  .card h3 { font-size: 1rem; color: var(--blue-dark); }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; font-size: 0.9rem; }
+  select, input[type=text], input[type=email], input[type=password], input[type=file] {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 1rem;
+    background: #fff;
+  }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 18px;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { background: var(--blue-dark); }
+  .btn-danger { background: #fff; color: var(--red); border: 1px solid var(--red); }
+  .btn-danger:hover { background: #fdecea; }
+  .btn-secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+  .btn-secondary:hover { background: #eef3fa; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .msg {
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin: 12px 0;
+    font-size: 0.9rem;
+    display: none;
+  }
+  .msg.errore { background: #fdecea; color: var(--red); display: block; }
+  .msg.successo { background: #eaf6ea; color: var(--green); display: block; }
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    text-align: center;
+  }
+  .stats-grid .stat { background: var(--bg); border-radius: 8px; padding: 12px; }
+  .stats-grid .stat .num { font-size: 1.6rem; font-weight: 700; color: var(--blue-dark); }
+  .stats-grid .stat .lbl { font-size: 0.8rem; color: var(--grey); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--grey); font-weight: 600; }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .pill.mutual { background: #e6f4ea; color: var(--green); }
+  .pill.junior_preference { background: #e3edfa; color: var(--blue); }
+  .pill.senior_preference { background: #fff6e0; color: #9a7500; }
+  .pill.random { background: #f0f0f0; color: var(--grey); }
+  .pill.trio { background: #f3e5f5; color: #7b1fa2; }
+  .pill.isolated { background: #fdecea; color: var(--red); }
+  #login-form { max-width: 320px; }
+  .hidden { display: none !important; }
+  small.help { color: var(--grey); display: block; margin-top: 4px; }
+
+  @media (max-width: 480px) {
+    .stats-grid { grid-template-columns: 1fr; }
+    header { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Reale Tandem</h1>
+  <span id="evento-corrente"></span>
+  <span id="stato-connessione">Connessione…</span>
+</header>
+
+<nav id="tab-navigation">
+  <button id="tab-btn-participant" class="active">Partecipante</button>
+  <button id="tab-btn-admin">Amministrazione</button>
+</nav>
+
+<main>
+
+  <!-- ============ SEZIONE PARTECIPANTE ============ -->
+  <section id="participant-section" class="active">
+    <div class="card">
+      <h2>Invia le tue preferenze</h2>
+      <div id="participant-no-event" class="msg errore" style="display:none">
+        Nessun evento aperto al momento. Riprova più tardi.
+      </div>
+
+      <form id="preferenceForm">
+        <label for="p-role">Il tuo ruolo</label>
+        <select id="p-role" required>
+          <option value="">Seleziona…</option>
+          <option value="junior">Junior</option>
+          <option value="senior">Senior</option>
+        </select>
+
+        <label for="p-name">Il tuo nome</label>
+        <select id="p-name" required disabled>
+          <option value="">Seleziona prima il ruolo…</option>
+        </select>
+
+        <label for="p-pref1">Prima preferenza</label>
+        <select id="p-pref1" required disabled>
+          <option value="">Seleziona prima il ruolo…</option>
+        </select>
+
+        <label for="p-pref2">Seconda preferenza</label>
+        <select id="p-pref2" required disabled>
+          <option value="">Seleziona prima la prima preferenza…</option>
+        </select>
+
+        <div class="row" style="margin-top:16px">
+          <button type="submit" class="btn-primary" id="p-submit">Invia preferenze</button>
+        </div>
+      </form>
+
+      <div id="p-msg" class="msg"></div>
+    </div>
+  </section>
+
+  <!-- ============ SEZIONE ADMIN ============ -->
+  <section id="admin-section">
+
+    <!-- Login -->
+    <div class="card" id="admin-login-card">
+      <h2>Accesso amministratore</h2>
+      <form id="login-form">
+        <label for="a-email">Email</label>
+        <input type="email" id="a-email" required autocomplete="username">
+        <label for="a-password">Password</label>
+        <input type="password" id="a-password" required autocomplete="current-password">
+        <div class="row" style="margin-top:16px">
+          <button type="submit" class="btn-primary">Accedi</button>
+        </div>
+        <div id="login-msg" class="msg"></div>
+      </form>
+    </div>
+
+    <!-- Pannello admin (visibile dopo login) -->
+    <div id="admin-panel" class="hidden">
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">Pannello amministrazione</h2>
+          <button class="btn-secondary" id="btn-logout">Esci</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Evento</h3>
+        <div class="row">
+          <select id="event-select" style="flex:1"></select>
+          <button class="btn-secondary" id="btn-new-event">Nuovo evento</button>
+        </div>
+        <div id="new-event-form" class="hidden" style="margin-top:12px">
+          <label for="new-event-name">Nome evento</label>
+          <input type="text" id="new-event-name" placeholder="Es. Edizione Settembre 2026">
+          <div class="row" style="margin-top:10px">
+            <button class="btn-primary" id="btn-create-event">Crea</button>
+            <button class="btn-secondary" id="btn-cancel-event">Annulla</button>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px" id="event-status-row">
+          <label style="margin:0">Stato:</label>
+          <select id="event-status"></select>
+        </div>
+        <div id="admin-msg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3>Carica partecipanti da Excel</h3>
+        <small class="help">Colonne attese: <strong>nominativo</strong>, <strong>tipologia</strong> (jr/junior/sr/senior). Sostituisce i partecipanti di questo evento.</small>
+        <input type="file" id="excel-input" accept=".xlsx,.xls" style="margin-top:10px">
+        <div id="upload-msg" class="msg"></div>
+      </div>
+
+      <div class="card">
+        <h3>Statistiche</h3>
+        <div class="stats-grid">
+          <div class="stat"><div class="num" id="stat-total">0</div><div class="lbl">Risposte totali</div></div>
+          <div class="stat"><div class="num" id="stat-junior">0/0</div><div class="lbl">Junior</div></div>
+          <div class="stat"><div class="num" id="stat-senior">0/0</div><div class="lbl">Senior</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Risposte ricevute</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr><th>Nome</th><th>Ruolo</th><th>1ª pref.</th><th>2ª pref.</th><th>Quando</th><th></th></tr>
+            </thead>
+            <tbody id="responses-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Genera abbinamenti</h3>
+        <button class="btn-primary" id="btn-generate-pairs">Genera coppie</button>
+        <div id="pairs-msg" class="msg"></div>
+        <div id="pairs-result" style="margin-top:16px"></div>
+      </div>
+
+      <div class="card">
+        <h3>Gestione dati</h3>
+        <div class="row">
+          <button class="btn-danger" id="btn-delete-participants">Elimina partecipanti</button>
+          <button class="btn-danger" id="btn-delete-responses">Elimina solo risposte</button>
+          <button class="btn-danger" id="btn-reset-event">Reset evento</button>
+          <button class="btn-danger" id="btn-delete-event">Elimina evento</button>
+          <button class="btn-secondary" id="btn-download-json">Scarica backup JSON</button>
+          <button class="btn-secondary" id="btn-reload">Ricarica</button>
+        </div>
+        <div id="data-msg" class="msg"></div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<script>
+// =============================================================
+// CONFIGURAZIONE SUPABASE
+// =============================================================
+const SUPABASE_URL = 'https://koojggnlveihzntkhxvy.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_AIzNZoEJ23acoKg-vyfIjQ_QS1B8l3d';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// =============================================================
+// STATO GLOBALE
+// =============================================================
+let currentSession = null;
+let participantEventId = null;  // evento aperto mostrato ai partecipanti
+let adminEventId = null;        // evento selezionato nel pannello admin
+let participants = [];   // partecipanti dell'evento attivo lato partecipante
+let juniors = [];
+let seniors = [];
+let adminEvents = [];
+let adminParticipants = [];
+let adminResponses = [];
+
+// =============================================================
+// UTILITY UI
+// =============================================================
+function showMsg(el, text, tipo) {
+  el.textContent = text;
+  el.className = 'msg ' + tipo;
+}
+function clearMsg(el) {
+  el.textContent = '';
+  el.className = 'msg';
+}
+function setConnStatus(text, ok) {
+  const el = document.getElementById('stato-connessione');
+  el.textContent = text;
+  el.style.background = ok ? 'rgba(255,255,255,0.15)' : 'rgba(198,40,40,0.6)';
+}
+
+// Tab navigation
+document.getElementById('tab-btn-participant').addEventListener('click', () => switchTab('participant'));
+document.getElementById('tab-btn-admin').addEventListener('click', () => switchTab('admin'));
+function switchTab(tab) {
+  document.getElementById('participant-section').classList.toggle('active', tab === 'participant');
+  document.getElementById('admin-section').classList.toggle('active', tab === 'admin');
+  document.getElementById('tab-btn-participant').classList.toggle('active', tab === 'participant');
+  document.getElementById('tab-btn-admin').classList.toggle('active', tab === 'admin');
+}
+
+// =============================================================
+// SEZIONE PARTECIPANTE
+// =============================================================
+async function initParticipantSection() {
+  const { data, error } = await supabaseClient
+    .from('events')
+    .select('id, name, status')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(1);
+
+  const noEventMsg = document.getElementById('participant-no-event');
+  const form = document.getElementById('preferenceForm');
+
+  if (error || !data || data.length === 0) {
+    noEventMsg.style.display = 'block';
+    form.style.display = 'none';
+    return;
+  }
+  noEventMsg.style.display = 'none';
+  form.style.display = 'block';
+  participantEventId = data[0].id;
+  document.getElementById('evento-corrente').textContent = data[0].name;
+
+  await loadEventParticipants(participantEventId);
+}
+
+async function loadEventParticipants(eventId) {
+  const { data, error } = await supabaseClient
+    .from('participants')
+    .select('id, name, role')
+    .eq('event_id', eventId)
+    .order('name');
+
+  if (error) {
+    showMsg(document.getElementById('p-msg'), 'Errore nel caricamento partecipanti: ' + error.message, 'errore');
+    return;
+  }
+  participants = data;
+  juniors = data.filter(p => p.role === 'junior');
+  seniors = data.filter(p => p.role === 'senior');
+}
+
+function fillSelect(select, options, placeholder) {
+  select.innerHTML = '';
+  const opt0 = document.createElement('option');
+  opt0.value = '';
+  opt0.textContent = placeholder;
+  select.appendChild(opt0);
+  options.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o.id;
+    opt.textContent = o.name;
+    select.appendChild(opt);
+  });
+}
+
+document.getElementById('p-role').addEventListener('change', (e) => {
+  const role = e.target.value;
+  const nameSelect = document.getElementById('p-name');
+  const pref1Select = document.getElementById('p-pref1');
+  const pref2Select = document.getElementById('p-pref2');
+
+  pref1Select.innerHTML = '<option value="">Seleziona prima il tuo nome…</option>';
+  pref1Select.disabled = true;
+  pref2Select.innerHTML = '<option value="">Seleziona prima la prima preferenza…</option>';
+  pref2Select.disabled = true;
+
+  if (!role) {
+    nameSelect.innerHTML = '<option value="">Seleziona prima il ruolo…</option>';
+    nameSelect.disabled = true;
+    return;
+  }
+
+  const ownList = role === 'junior' ? juniors : seniors;
+  fillSelect(nameSelect, ownList, 'Seleziona il tuo nome…');
+  nameSelect.disabled = false;
+});
+
+document.getElementById('p-name').addEventListener('change', () => {
+  const role = document.getElementById('p-role').value;
+  const oppositeList = role === 'junior' ? seniors : juniors;
+  const pref1Select = document.getElementById('p-pref1');
+  const pref2Select = document.getElementById('p-pref2');
+
+  fillSelect(pref1Select, oppositeList, 'Seleziona…');
+  pref1Select.disabled = false;
+  pref2Select.innerHTML = '<option value="">Seleziona prima la prima preferenza…</option>';
+  pref2Select.disabled = true;
+});
+
+document.getElementById('p-pref1').addEventListener('change', () => {
+  const role = document.getElementById('p-role').value;
+  const oppositeList = role === 'junior' ? seniors : juniors;
+  const pref1Id = document.getElementById('p-pref1').value;
+  const pref2Select = document.getElementById('p-pref2');
+
+  if (!pref1Id) {
+    pref2Select.innerHTML = '<option value="">Seleziona prima la prima preferenza…</option>';
+    pref2Select.disabled = true;
+    return;
+  }
+  const filtered = oppositeList.filter(p => p.id !== pref1Id);
+  fillSelect(pref2Select, filtered, 'Seleziona…');
+  pref2Select.disabled = false;
+});
+
+document.getElementById('preferenceForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msgEl = document.getElementById('p-msg');
+  clearMsg(msgEl);
+
+  const nome = document.getElementById('p-name').value;
+  const ruolo = document.getElementById('p-role').value;
+  const pref1 = document.getElementById('p-pref1').value;
+  const pref2 = document.getElementById('p-pref2').value;
+
+  if (!nome || !ruolo || !pref1 || !pref2) {
+    showMsg(msgEl, 'Compila tutti i campi.', 'errore');
+    return;
+  }
+  if (pref1 === pref2) {
+    showMsg(msgEl, 'Le due preferenze devono essere diverse.', 'errore');
+    return;
+  }
+  if (pref1 === nome || pref2 === nome) {
+    showMsg(msgEl, 'Non puoi scegliere te stesso.', 'errore');
+    return;
+  }
+
+  const submitBtn = document.getElementById('p-submit');
+  submitBtn.disabled = true;
+
+  try {
+    const { data: giaRisposto, error: rpcError } = await supabaseClient.rpc('has_responded', { p_participant_id: nome });
+    if (rpcError) {
+      showMsg(msgEl, 'Errore di verifica: ' + rpcError.message, 'errore');
+      return;
+    }
+    if (giaRisposto) {
+      showMsg(msgEl, 'Hai già inviato le tue preferenze in precedenza. Non è possibile modificarle.', 'errore');
+      return;
+    }
+
+    // Solo INSERT: una risposta già inviata non è modificabile (nessuna
+    // policy UPDATE per l'anonimo, per proteggere la privacy delle scelte).
+    // Il vincolo UNIQUE (event_id, participant_id) copre anche il caso raro
+    // di due invii quasi simultanei dello stesso nome.
+    const { error } = await supabaseClient.from('responses').insert({
+      event_id: participantEventId,
+      participant_id: nome,
+      first_choice_id: pref1,
+      second_choice_id: pref2
+    });
+
+    if (error) {
+      if (error.code === '23505') {
+        showMsg(msgEl, 'Hai già inviato le tue preferenze in precedenza. Non è possibile modificarle.', 'errore');
+      } else {
+        showMsg(msgEl, 'Invio non riuscito: ' + error.message, 'errore');
+      }
+      return;
+    }
+
+    showMsg(msgEl, 'Preferenze registrate. Grazie!', 'successo');
+    document.getElementById('preferenceForm').reset();
+    document.getElementById('p-name').disabled = true;
+    document.getElementById('p-name').innerHTML = '<option value="">Seleziona prima il ruolo…</option>';
+    document.getElementById('p-pref1').disabled = true;
+    document.getElementById('p-pref1').innerHTML = '<option value="">Seleziona prima il ruolo…</option>';
+    document.getElementById('p-pref2').disabled = true;
+    document.getElementById('p-pref2').innerHTML = '<option value="">Seleziona prima la prima preferenza…</option>';
+  } finally {
+    submitBtn.disabled = false;
+  }
+});
+
+// =============================================================
+// SEZIONE ADMIN — AUTH
+// =============================================================
+document.getElementById('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msgEl = document.getElementById('login-msg');
+  clearMsg(msgEl);
+
+  const email = document.getElementById('a-email').value;
+  const password = document.getElementById('a-password').value;
+
+  const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (error) {
+    showMsg(msgEl, 'Credenziali non valide.', 'errore');
+    return;
+  }
+  currentSession = data.session;
+  onAdminLogin();
+});
+
+document.getElementById('btn-logout').addEventListener('click', async () => {
+  await supabaseClient.auth.signOut();
+  currentSession = null;
+  document.getElementById('admin-panel').classList.add('hidden');
+  document.getElementById('admin-login-card').classList.remove('hidden');
+});
+
+async function checkExistingSession() {
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    currentSession = session;
+    onAdminLogin();
+  }
+}
+
+async function onAdminLogin() {
+  document.getElementById('admin-login-card').classList.add('hidden');
+  document.getElementById('admin-panel').classList.remove('hidden');
+  await loadAdminEvents();
+}
+
+// =============================================================
+// SEZIONE ADMIN — EVENTI
+// =============================================================
+async function loadAdminEvents() {
+  const { data, error } = await supabaseClient
+    .from('events')
+    .select('id, name, slug, status')
+    .order('created_at', { ascending: false });
+
+  const msgEl = document.getElementById('admin-msg');
+  if (error) {
+    showMsg(msgEl, 'Errore nel caricamento eventi: ' + error.message, 'errore');
+    return;
+  }
+  adminEvents = data;
+
+  const select = document.getElementById('event-select');
+  select.innerHTML = '';
+  data.forEach(ev => {
+    const opt = document.createElement('option');
+    opt.value = ev.id;
+    opt.textContent = `${ev.name} (${ev.status})`;
+    select.appendChild(opt);
+  });
+
+  if (data.length > 0) {
+    const toSelect = adminEventId && data.some(e => e.id === adminEventId) ? adminEventId : data[0].id;
+    select.value = toSelect;
+    await selectAdminEvent(toSelect);
+  } else {
+    adminEventId = null;
+    document.getElementById('event-status-row').classList.add('hidden');
+  }
+}
+
+document.getElementById('event-select').addEventListener('change', (e) => {
+  selectAdminEvent(e.target.value);
+});
+
+async function selectAdminEvent(eventId) {
+  adminEventId = eventId;
+  const ev = adminEvents.find(e => e.id === eventId);
+  document.getElementById('event-status-row').classList.remove('hidden');
+
+  const statusSelect = document.getElementById('event-status');
+  statusSelect.innerHTML = '';
+  ['draft', 'open', 'closed', 'matched'].forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s;
+    opt.textContent = s;
+    statusSelect.appendChild(opt);
+  });
+  statusSelect.value = ev ? ev.status : 'draft';
+
+  await loadAdminData(eventId);
+}
+
+document.getElementById('event-status').addEventListener('change', async (e) => {
+  const msgEl = document.getElementById('admin-msg');
+  const { error } = await supabaseClient
+    .from('events')
+    .update({ status: e.target.value })
+    .eq('id', adminEventId);
+
+  if (error) {
+    showMsg(msgEl, 'Errore nel cambio stato: ' + error.message, 'errore');
+    return;
+  }
+  showMsg(msgEl, 'Stato evento aggiornato.', 'successo');
+  await loadAdminEvents();
+});
+
+document.getElementById('btn-new-event').addEventListener('click', () => {
+  document.getElementById('new-event-form').classList.remove('hidden');
+});
+document.getElementById('btn-cancel-event').addEventListener('click', () => {
+  document.getElementById('new-event-form').classList.add('hidden');
+  document.getElementById('new-event-name').value = '';
+});
+document.getElementById('btn-create-event').addEventListener('click', async () => {
+  const msgEl = document.getElementById('admin-msg');
+  const name = document.getElementById('new-event-name').value.trim();
+  if (!name) {
+    showMsg(msgEl, 'Inserisci un nome evento.', 'errore');
+    return;
+  }
+  const slug = name.toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '') + '-' + Date.now().toString(36);
+
+  const { data, error } = await supabaseClient
+    .from('events')
+    .insert({ name, slug, status: 'draft' })
+    .select()
+    .single();
+
+  if (error) {
+    showMsg(msgEl, 'Errore nella creazione evento: ' + error.message, 'errore');
+    return;
+  }
+  document.getElementById('new-event-form').classList.add('hidden');
+  document.getElementById('new-event-name').value = '';
+  showMsg(msgEl, 'Evento creato.', 'successo');
+  adminEventId = data.id;
+  await loadAdminEvents();
+});
+
+// =============================================================
+// SEZIONE ADMIN — CARICAMENTO DATI EVENTO
+// =============================================================
+async function loadAdminData(eventId) {
+  await Promise.all([loadAdminParticipants(eventId), loadAdminResponses(eventId)]);
+  updateStats();
+}
+
+async function loadAdminParticipants(eventId) {
+  const { data, error } = await supabaseClient
+    .from('participants')
+    .select('id, name, role')
+    .eq('event_id', eventId)
+    .order('name');
+  if (error) return;
+  adminParticipants = data;
+}
+
+async function loadAdminResponses(eventId) {
+  const { data, error } = await supabaseClient
+    .from('responses')
+    .select(`
+        id, created_at,
+        participant:participant_id (id, name, role),
+        first_choice:first_choice_id (name),
+        second_choice:second_choice_id (name)
+    `)
+    .eq('event_id', eventId)
+    .order('created_at', { ascending: false });
+
+  if (error) return;
+  adminResponses = data;
+  renderResponsesTable();
+}
+
+function renderResponsesTable() {
+  const tbody = document.getElementById('responses-tbody');
+  tbody.innerHTML = '';
+  adminResponses.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(r.participant?.name || '—')}</td>
+      <td>${r.participant?.role === 'junior' ? 'Junior' : 'Senior'}</td>
+      <td>${escapeHtml(r.first_choice?.name || '—')}</td>
+      <td>${escapeHtml(r.second_choice?.name || '—')}</td>
+      <td>${new Date(r.created_at).toLocaleString('it-IT')}</td>
+      <td><button class="btn-danger" data-id="${r.id}">Elimina</button></td>
+    `;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('button[data-id]').forEach(btn => {
+    btn.addEventListener('click', () => deleteResponse(btn.dataset.id));
+  });
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function deleteResponse(id) {
+  if (!confirm('Eliminare questa risposta?')) return;
+  const { error } = await supabaseClient.from('responses').delete().eq('id', id);
+  if (error) {
+    alert('Errore: ' + error.message);
+    return;
+  }
+  await loadAdminResponses(adminEventId);
+  updateStats();
+}
+
+function updateStats() {
+  const totJunior = adminParticipants.filter(p => p.role === 'junior').length;
+  const totSenior = adminParticipants.filter(p => p.role === 'senior').length;
+  const rispJunior = adminResponses.filter(r => r.participant?.role === 'junior').length;
+  const rispSenior = adminResponses.filter(r => r.participant?.role === 'senior').length;
+
+  document.getElementById('stat-total').textContent = adminResponses.length;
+  document.getElementById('stat-junior').textContent = `${rispJunior}/${totJunior}`;
+  document.getElementById('stat-senior').textContent = `${rispSenior}/${totSenior}`;
+}
+
+// =============================================================
+// SEZIONE ADMIN — UPLOAD EXCEL
+// =============================================================
+document.getElementById('excel-input').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const msgEl = document.getElementById('upload-msg');
+  if (!file) return;
+  if (!adminEventId) {
+    showMsg(msgEl, 'Seleziona prima un evento.', 'errore');
+    return;
+  }
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const rows = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+
+    const records = rows.map(row => {
+      const tipo = String(row.tipologia || '').toLowerCase().trim();
+      const role = ['jr', 'junior'].includes(tipo) ? 'junior'
+                 : ['sr', 'senior'].includes(tipo) ? 'senior' : null;
+      const nome = row.nominativo ? String(row.nominativo).trim() : '';
+      return (role && nome) ? { event_id: adminEventId, name: nome, role } : null;
+    }).filter(Boolean);
+
+    const scartate = rows.length - records.length;
+
+    const { error: delError } = await supabaseClient.from('participants').delete().eq('event_id', adminEventId);
+    if (delError) {
+      showMsg(msgEl, 'Errore nella sostituzione: ' + delError.message, 'errore');
+      return;
+    }
+
+    if (records.length > 0) {
+      const { error: insError } = await supabaseClient.from('participants').insert(records);
+      if (insError) {
+        showMsg(msgEl, 'Errore nel caricamento: ' + insError.message, 'errore');
+        return;
+      }
+    }
+
+    showMsg(msgEl, `${records.length} partecipanti caricati.` +
+      (scartate ? ` ${scartate} righe scartate (tipologia non valida).` : ''), 'successo');
+
+    await loadAdminData(adminEventId);
+  } catch (err) {
+    showMsg(msgEl, 'Errore nella lettura del file: ' + err.message, 'errore');
+  } finally {
+    e.target.value = '';
+  }
+});
+
+// =============================================================
+// SEZIONE ADMIN — GESTIONE DATI
+// =============================================================
+document.getElementById('btn-delete-participants').addEventListener('click', async () => {
+  if (!adminEventId || !confirm('Eliminare tutti i partecipanti di questo evento? (elimina anche le risposte collegate)')) return;
+  const { error } = await supabaseClient.from('participants').delete().eq('event_id', adminEventId);
+  handleDataAction(error, 'Partecipanti eliminati.');
+});
+
+document.getElementById('btn-delete-responses').addEventListener('click', async () => {
+  if (!adminEventId || !confirm('Eliminare tutte le risposte di questo evento?')) return;
+  const { error } = await supabaseClient.from('responses').delete().eq('event_id', adminEventId);
+  handleDataAction(error, 'Risposte eliminate.');
+});
+
+document.getElementById('btn-reset-event').addEventListener('click', async () => {
+  if (!adminEventId) return;
+  if (!confirm('Reset evento: elimina partecipanti E risposte. Confermi?')) return;
+  if (!confirm('Sei sicuro? L\'operazione non è reversibile.')) return;
+  const { error } = await supabaseClient.from('participants').delete().eq('event_id', adminEventId);
+  handleDataAction(error, 'Evento resettato.');
+});
+
+document.getElementById('btn-delete-event').addEventListener('click', async () => {
+  if (!adminEventId) return;
+  if (!confirm('Eliminare definitivamente questo evento e tutti i suoi dati?')) return;
+  if (!confirm('Sei sicuro? L\'operazione non è reversibile.')) return;
+  const { error } = await supabaseClient.from('events').delete().eq('id', adminEventId);
+  if (error) {
+    showMsg(document.getElementById('data-msg'), 'Errore: ' + error.message, 'errore');
+    return;
+  }
+  adminEventId = null;
+  showMsg(document.getElementById('data-msg'), 'Evento eliminato.', 'successo');
+  await loadAdminEvents();
+});
+
+document.getElementById('btn-reload').addEventListener('click', async () => {
+  if (!adminEventId) return;
+  await loadAdminData(adminEventId);
+  showMsg(document.getElementById('data-msg'), 'Dati ricaricati.', 'successo');
+});
+
+document.getElementById('btn-download-json').addEventListener('click', () => {
+  const backup = {
+    event: adminEvents.find(e => e.id === adminEventId),
+    participants: adminParticipants,
+    responses: adminResponses,
+    esportato_il: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `reale-tandem-backup-${Date.now()}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+});
+
+async function handleDataAction(error, successMsg) {
+  const msgEl = document.getElementById('data-msg');
+  if (error) {
+    showMsg(msgEl, 'Errore: ' + error.message, 'errore');
+    return;
+  }
+  showMsg(msgEl, successMsg, 'successo');
+  await loadAdminData(adminEventId);
+}
+
+// =============================================================
+// ALGORITMO DI MATCHING (§5 specifiche — non reinterpretare)
+// =============================================================
+function generateMatching(juniorList, seniorList, responsesList) {
+  // Costruisce struttura { id, name, role, preferences: [id1, id2] }
+  const respByParticipant = {};
+  responsesList.forEach(r => {
+    respByParticipant[r.participant.id] = [r.first_choice_id, r.second_choice_id];
+  });
+
+  const juniorData = juniorList.map(j => ({
+    id: j.id, name: j.name, role: 'junior',
+    preferences: respByParticipant[j.id] || []
+  }));
+  const seniorData = seniorList.map(s => ({
+    id: s.id, name: s.name, role: 'senior',
+    preferences: respByParticipant[s.id] || []
+  }));
+
+  const matchedJunior = new Set();
+  const matchedSenior = new Set();
+  const pairs = [];
+
+  function creaCoppia(j, s, score, matchType, matchQuality) {
+    pairs.push({ junior: j, senior: s, score, matchType, matchQuality });
+    matchedJunior.add(j.id);
+    matchedSenior.add(s.id);
+  }
+
+  // FASE 1: match reciproci
+  juniorData.forEach(j => {
+    if (matchedJunior.has(j.id)) return;
+    seniorData.forEach(s => {
+      if (matchedSenior.has(s.id) || matchedJunior.has(j.id)) return;
+      if (j.preferences.includes(s.id) && s.preferences.includes(j.id)) {
+        let score = 20;
+        if (j.preferences[0] === s.id) score += 5;
+        if (s.preferences[0] === j.id) score += 5;
+        creaCoppia(j, s, score, 'mutual', 'Reciproca');
+      }
+    });
+  });
+
+  // FASE 2: preferenze junior non soddisfatte
+  juniorData.forEach(j => {
+    if (matchedJunior.has(j.id)) return;
+    for (let i = 0; i < j.preferences.length; i++) {
+      const seniorId = j.preferences[i];
+      const senior = seniorData.find(s => s.id === seniorId);
+      if (senior && !matchedSenior.has(senior.id)) {
+        const score = i === 0 ? 15 : 10;
+        creaCoppia(j, senior, score, 'junior_preference', i === 0 ? 'Prima scelta Jr' : 'Seconda scelta Jr');
+        break;
+      }
+    }
+  });
+
+  // FASE 3: preferenze senior non soddisfatte
+  seniorData.forEach(s => {
+    if (matchedSenior.has(s.id)) return;
+    for (let i = 0; i < s.preferences.length; i++) {
+      const juniorId = s.preferences[i];
+      const junior = juniorData.find(j => j.id === juniorId);
+      if (junior && !matchedJunior.has(junior.id)) {
+        const score = i === 0 ? 15 : 10;
+        creaCoppia(junior, s, score, 'senior_preference', i === 0 ? 'Prima scelta Sr' : 'Seconda scelta Sr');
+        break;
+      }
+    }
+  });
+
+  // FASE 4: random sui residui
+  let juniorRimanenti = juniorData.filter(j => !matchedJunior.has(j.id));
+  let seniorRimanenti = seniorData.filter(s => !matchedSenior.has(s.id));
+  // mescola senior rimanenti (Fisher-Yates)
+  for (let i = seniorRimanenti.length - 1; i > 0; i--) {
+    const k = Math.floor(Math.random() * (i + 1));
+    [seniorRimanenti[i], seniorRimanenti[k]] = [seniorRimanenti[k], seniorRimanenti[i]];
+  }
+  const nRandom = Math.min(juniorRimanenti.length, seniorRimanenti.length);
+  for (let i = 0; i < nRandom; i++) {
+    creaCoppia(juniorRimanenti[i], seniorRimanenti[i], 5, 'random', 'Random');
+  }
+
+  // Ricalcola i rimanenti dopo la fase 4
+  juniorRimanenti = juniorData.filter(j => !matchedJunior.has(j.id));
+  seniorRimanenti = seniorData.filter(s => !matchedSenior.has(s.id));
+  const senzaCoppia = [...juniorRimanenti, ...seniorRimanenti];
+
+  // FASE TRIO: gestione numeri dispari
+  senzaCoppia.forEach(persona => {
+    // 1. Cerca una coppia esistente compatibile dove la persona aveva espresso preferenza
+    let coppiaTarget = null;
+    if (persona.role === 'junior') {
+      coppiaTarget = pairs.find(p => !p.third && persona.preferences.includes(p.senior.id));
+    } else {
+      coppiaTarget = pairs.find(p => !p.third && persona.preferences.includes(p.junior.id));
+    }
+    // 2. Altrimenti, coppia con score più basso
+    if (!coppiaTarget) {
+      const candidati = pairs.filter(p => !p.third);
+      if (candidati.length > 0) {
+        coppiaTarget = candidati.reduce((min, p) => p.score < min.score ? p : min, candidati[0]);
+      }
+    }
+    if (coppiaTarget) {
+      coppiaTarget.third = persona;
+      coppiaTarget.matchType = 'trio';
+      coppiaTarget.matchQuality = (coppiaTarget.matchQuality || '') + ' + Trio';
+    } else {
+      // gruppo isolato: nessuna coppia disponibile da trasformare in trio
+      pairs.push({
+        junior: persona.role === 'junior' ? persona : null,
+        senior: persona.role === 'senior' ? persona : null,
+        third: null,
+        score: 0,
+        matchType: 'isolated',
+        matchQuality: 'Isolato'
+      });
+    }
+  });
+
+  pairs.sort((a, b) => b.score - a.score);
+  return pairs;
+}
+
+document.getElementById('btn-generate-pairs').addEventListener('click', async () => {
+  const msgEl = document.getElementById('pairs-msg');
+  clearMsg(msgEl);
+
+  if (!adminEventId) {
+    showMsg(msgEl, 'Seleziona prima un evento.', 'errore');
+    return;
+  }
+
+  const rispJuniorCount = adminResponses.filter(r => r.participant?.role === 'junior').length;
+  const rispSeniorCount = adminResponses.filter(r => r.participant?.role === 'senior').length;
+
+  if (rispJuniorCount === 0 || rispSeniorCount === 0) {
+    showMsg(msgEl, 'Servono risposte sia da Junior che da Senior prima di generare gli abbinamenti.', 'errore');
+    return;
+  }
+
+  const juniorList = adminParticipants.filter(p => p.role === 'junior');
+  const seniorList = adminParticipants.filter(p => p.role === 'senior');
+
+  // Ricarica risposte fresche con gli id delle preferenze (non solo i nomi)
+  const { data: rawResponses, error } = await supabaseClient
+    .from('responses')
+    .select('participant_id, first_choice_id, second_choice_id, participant:participant_id(id, name, role)')
+    .eq('event_id', adminEventId);
+
+  if (error) {
+    showMsg(msgEl, 'Errore nel caricamento risposte: ' + error.message, 'errore');
+    return;
+  }
+  if (rawResponses.length === 0) {
+    showMsg(msgEl, 'Nessuna risposta disponibile per generare abbinamenti.', 'errore');
+    return;
+  }
+
+  const pairs = generateMatching(juniorList, seniorList, rawResponses);
+  renderPairsResult(pairs);
+  await savePairings(pairs);
+});
+
+function renderPairsResult(pairs) {
+  const el = document.getElementById('pairs-result');
+  let html = '<table><thead><tr><th>Junior</th><th>Senior</th><th>Extra (trio)</th><th>Punteggio</th><th>Tipo</th></tr></thead><tbody>';
+  pairs.forEach(p => {
+    html += `<tr>
+      <td>${escapeHtml(p.junior?.name || '—')}</td>
+      <td>${escapeHtml(p.senior?.name || '—')}</td>
+      <td>${escapeHtml(p.third?.name || '')}</td>
+      <td>${p.score}</td>
+      <td><span class="pill ${p.matchType}">${escapeHtml(p.matchQuality || p.matchType)}</span></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  el.innerHTML = html;
+}
+
+async function savePairings(pairs) {
+  const msgEl = document.getElementById('pairs-msg');
+
+  const { data: round, error: e1 } = await supabaseClient
+    .from('pairing_rounds')
+    .insert({ event_id: adminEventId })
+    .select()
+    .single();
+  if (e1) {
+    showMsg(msgEl, 'Errore nel salvataggio round: ' + e1.message, 'errore');
+    return;
+  }
+
+  const rows = pairs.map(p => ({
+    round_id: round.id,
+    junior_id: p.junior ? p.junior.id : null,
+    senior_id: p.senior ? p.senior.id : null,
+    third_id: p.third ? p.third.id : null,
+    score: p.score,
+    match_type: p.matchType,
+    match_quality: p.matchQuality || null
+  }));
+
+  const { error: e2 } = await supabaseClient.from('pairings').insert(rows);
+  if (e2) {
+    showMsg(msgEl, 'Errore nel salvataggio abbinamenti: ' + e2.message, 'errore');
+    return;
+  }
+  showMsg(msgEl, 'Abbinamenti generati e salvati.', 'successo');
+}
+
+// =============================================================
+// AVVIO
+// =============================================================
+(async function init() {
+  try {
+    await supabaseClient.from('events').select('id').limit(1);
+    setConnStatus('Connesso', true);
+  } catch (err) {
+    setConnStatus('Errore connessione', false);
+  }
+  await initParticipantSection();
+  await checkExistingSession();
+})();
+</script>
+
+</body>
+</html>
